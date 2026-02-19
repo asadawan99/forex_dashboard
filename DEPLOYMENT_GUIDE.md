@@ -88,6 +88,7 @@ For the automation to work, GitHub needs your database keys.
     -   `DATABASE_URL`
     -   `SUPABASE_URL`
     -   `SUPABASE_KEY`
+    -   `TWELVE_DATA_API_KEY` (Required for Price Updates)
 5.  Click **Add secret** for each.
 
 ### 2. Test Automation
