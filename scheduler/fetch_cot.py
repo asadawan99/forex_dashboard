@@ -120,7 +120,20 @@ def parse_line_values(line):
             pass
     return values
 
-def parse_cot_csv(lines, source_name, app, target_asset=None):
+def get_latest_dates(app):
+    """Get the latest date for each asset in the DB."""
+    latest_dates = {}
+    from db.models import ASSET_MODELS, db
+    with app.app_context():
+        for symbol, ModelClass in ASSET_MODELS.items():
+            # SQLAlchemy func.max
+            from sqlalchemy import func
+            max_date = db.session.query(func.max(ModelClass.date)).scalar()
+            if max_date:
+                latest_dates[symbol] = max_date
+    return latest_dates
+
+def parse_cot_csv(lines, source_name, app, target_asset=None, latest_dates=None):
     """Parser for CFTC History CSV Files."""
     logger.info(f"Parsing CSV history from {source_name}...")
     
@@ -171,6 +184,11 @@ def parse_cot_csv(lines, source_name, app, target_asset=None):
                 except:
                     continue
             if not rpt_date: continue
+            
+            # check incremental
+            if latest_dates and found_asset in latest_dates:
+                if rpt_date <= latest_dates[found_asset]:
+                    continue # Skip old data
             
             # Map Columns (Standard Legacy CSV)
             # 7: OI
@@ -354,7 +372,7 @@ def process_source(source, app, target_asset=None):
     except Exception as e:
         logger.error(f"Error {source['name']}: {e}")
 
-def process_history_zip(source, app, target_asset=None):
+def process_history_zip(source, app, target_asset=None, latest_dates=None):
     """Process Historical ZIP (Text Format)."""
     logger.info(f"Fetching History {source['name']}...")
     try:
@@ -369,7 +387,7 @@ def process_history_zip(source, app, target_asset=None):
                 with z.open(filename) as f:
                     content = f.read().decode('utf-8', errors='ignore')
                     lines = content.splitlines()
-                    parse_cot_csv(lines, f"{source['name']} - {filename}", app, target_asset)
+                    parse_cot_csv(lines, f"{source['name']} - {filename}", app, target_asset, latest_dates)
 
     except Exception as e:
         logger.error(f"Error {source['name']}: {e}")
@@ -593,7 +611,7 @@ def refresh_asset_data(app, currency_code, full_history=False):
     # It's fine to run all, but we can optimize later.
     calculate_metrics_all(app)
 
-def update_cot_data(app, target_asset=None, full_history=True):
+def update_cot_data(app, target_asset=None, full_history=True, incremental=False):
     """
     Main update function.
     """
@@ -601,22 +619,29 @@ def update_cot_data(app, target_asset=None, full_history=True):
     # 0. Clear Data
     from db.models import db, ASSET_MODELS
     
+    latest_dates = None
+    
     with app.app_context():
-        if target_asset:
-            ModelClass = ASSET_MODELS.get(target_asset)
-            if ModelClass:
-                logger.info(f"Clearing stats for {target_asset}...")
-                db.session.query(ModelClass).delete()
-        elif full_history:
-             logger.info("Clearing ALL stats...")
-             for _, ModelClass in ASSET_MODELS.items():
-                 db.session.query(ModelClass).delete()
-        db.session.commit()
+        if incremental:
+            logger.info("Incremental Update: Fetching latest dates from DB...")
+            latest_dates = get_latest_dates(app)
+            # Do NOT clear data
+        else:
+            if target_asset:
+                ModelClass = ASSET_MODELS.get(target_asset)
+                if ModelClass:
+                    logger.info(f"Clearing stats for {target_asset}...")
+                    db.session.query(ModelClass).delete()
+            elif full_history:
+                 logger.info("Clearing ALL stats...")
+                 for _, ModelClass in ASSET_MODELS.items():
+                     db.session.query(ModelClass).delete()
+            db.session.commit()
 
     # 1. History
-    if full_history:
+    if full_history or incremental:
         for source in HISTORY_SOURCES:
-            process_history_zip(source, app, target_asset)
+            process_history_zip(source, app, target_asset, latest_dates)
     
     # 2. Current
     for source in SOURCES:

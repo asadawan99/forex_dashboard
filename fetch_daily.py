@@ -15,9 +15,8 @@ def main():
         logger.error("Failed to create app. Check DB connection.")
         return
         
-    # Update ALL assets (latest report only)
-    # full_history=False because we only need the latest weekly report
-    update_cot_data(app, target_asset=None, full_history=False)
+    # Update ALL assets (incremental=True means it looks back for missing data)
+    update_cot_data(app, target_asset=None, full_history=False, incremental=True)
     
     logger.info("Daily Fetch Complete.")
 
