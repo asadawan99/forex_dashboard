@@ -25,7 +25,7 @@ def layout():
             dcc.Tabs(id='cot-view-tabs', value='summary', children=[
                 dcc.Tab(label='Weekly Summary (All Assets)', value='summary', style={'fontWeight': 'bold'}, selected_style={'backgroundColor': '#2c3e50', 'color': 'white'}),
                 dcc.Tab(label='Historical Detail (Single Asset)', value='historical', style={'fontWeight': 'bold'}, selected_style={'backgroundColor': '#2c3e50', 'color': 'white'}),
-                dcc.Tab(label='Pro Dashboard (Market Bulls)', value='pro', style={'fontWeight': 'bold', 'color': '#f1c40f'}, selected_style={'backgroundColor': '#f1c40f', 'color': 'black'}),
+                dcc.Tab(label='Pro Dashboard', value='pro', style={'fontWeight': 'bold', 'color': '#f1c40f'}, selected_style={'backgroundColor': '#f1c40f', 'color': 'black'}),
             ], style={'marginBottom': '20px'}),
             
             # Filters Container
