@@ -1,4 +1,4 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, redirect
 from dash_app import init_dash
 from db import init_db
 from scheduler import start_scheduler
@@ -23,6 +23,10 @@ def create_app():
     
     init_dash(app)  # Attach Dash app
     start_scheduler(app)  # Start scheduler
+
+    @app.route('/')
+    def index():
+        return redirect('/dashboard/')
 
     @app.route('/api/test')
     def test():
