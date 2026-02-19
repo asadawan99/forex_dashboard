@@ -1,0 +1,100 @@
+/* Global Styles */
+body {
+    font-family: "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif;
+    background-color: #1a252f;
+    color: #ecf0f1;
+    margin: 0;
+    padding: 0;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    margin-top: 0;
+}
+
+/* Card Container Hover Effect */
+.card-container {
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+.card-container:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+}
+
+/* Legacy Report Table Styles */
+.legacy-report-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+    margin-top: 10px;
+}
+
+.legacy-report-table th {
+    padding: 12px 8px;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+    border-bottom: 2px solid #7f8c8d;
+    background-color: #2c3e50; 
+    position: sticky;
+    top: 0;
+}
+
+.legacy-report-table td {
+    padding: 10px 8px;
+    border-bottom: 1px solid #465a6e;
+    vertical-align: middle;
+}
+
+.legacy-report-table tr:last-child td {
+    border-bottom: none;
+}
+
+.legacy-report-table tr:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* Specific Column Styling */
+.legacy-report-table td:first-child {
+    text-align: left;
+    padding-left: 15px;
+}
+
+/* Value & Change Styling */
+.val-primary {
+    display: block;
+    font-weight: 600;
+    font-size: 1.1em;
+    margin-bottom: 2px;
+}
+
+.val-change {
+    display: block;
+    font-size: 0.85em;
+    font-weight: 500;
+    opacity: 0.9;
+}
+
+/* Colors (Utility Classes) */
+.text-green { color: #2ecc71; }
+.text-red { color: #e74c3c; }
+.text-blue { color: #3498db; }
+.text-orange { color: #f39c12; }
+.text-muted { color: #95a5a6; }
+
+/* Scrollbar Customization */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #2c3e50; 
+}
+::-webkit-scrollbar-thumb {
+    background: #7f8c8d; 
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #95a5a6; 
+}

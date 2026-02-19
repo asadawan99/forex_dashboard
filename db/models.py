@@ -173,7 +173,7 @@ class PriceData(db.Model):
     """Historical price data for forex pairs"""
     id = db.Column(db.Integer, primary_key=True)
     pair = db.Column(db.String(10), nullable=False)
-    timestamp = db.Column(db.DateTime, nullable=False)
+    datetime = db.Column(db.DateTime, nullable=False)
     open = db.Column(db.Float)
     high = db.Column(db.Float)
     low = db.Column(db.Float)

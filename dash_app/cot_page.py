@@ -25,6 +25,7 @@ def layout():
             dcc.Tabs(id='cot-view-tabs', value='summary', children=[
                 dcc.Tab(label='Weekly Summary (All Assets)', value='summary', style={'fontWeight': 'bold'}, selected_style={'backgroundColor': '#2c3e50', 'color': 'white'}),
                 dcc.Tab(label='Historical Detail (Single Asset)', value='historical', style={'fontWeight': 'bold'}, selected_style={'backgroundColor': '#2c3e50', 'color': 'white'}),
+                dcc.Tab(label='Pro Dashboard (Market Bulls)', value='pro', style={'fontWeight': 'bold', 'color': '#f1c40f'}, selected_style={'backgroundColor': '#f1c40f', 'color': 'black'}),
             ], style={'marginBottom': '20px'}),
             
             # Filters Container
@@ -67,8 +68,10 @@ def layout():
             ], style={'padding': '15px', 'backgroundColor': '#34495e', 'borderRadius': '8px', 'marginBottom': '20px', 'color': 'white', 'display': 'flex', 'alignItems': 'center'})
         ]),
         
-        # Data Table
-        html.Div([
+        # --- Standard View Container (Summary & Historical) ---
+        html.Div(id='cot-standard-view', children=[
+            # Data Table
+            html.Div([
             dash_table.DataTable(
                 id='cot-data-table',
                 style_table={'overflowX': 'auto'},
@@ -135,25 +138,98 @@ def layout():
                 dcc.Graph(id='cot-net-change-pct-chart', style={'height': '400px'}),
                 dcc.Graph(id='cot-long-short-pct-chart', style={'height': '400px'})
             ], style={'display': 'grid', 'gridTemplateColumns': '1fr 1fr', 'gap': '20px'})
+
+        ], style={'backgroundColor': '#34495e', 'padding': '20px', 'borderRadius': '8px'}),
+        ]), # End standard view
+
+        # --- Pro View Container (Market Bulls Theme) ---
+        html.Div(id='cot-pro-view', style={'display': 'none'}, children=[
             
-        ], style={'backgroundColor': '#34495e', 'padding': '20px', 'borderRadius': '8px'})
+            # Top Row: Price Chart (Left) + Legacy Report Table (Right)
+            html.Div([
+                # Left Column: Charts
+                html.Div([
+                    # 1. Price Chart
+                    html.Div([
+                        html.H4("Price Action", style={'color': '#ecf0f1', 'marginBottom': '5px'}),
+                        dcc.Graph(id='cot-pro-price-chart', style={'height': '350px'}, config={'displayModeBar': False}),
+                    ], className='card-container', style={'backgroundColor': '#34495e', 'padding': '15px', 'borderRadius': '8px', 'marginBottom': '20px'}),
+                    
+                    # 2. Net Positions Chart
+                    html.Div([
+                        html.H4("Net Positions (Commercials vs Large Specs)", style={'color': '#ecf0f1', 'marginBottom': '5px'}),
+                        dcc.Graph(id='cot-pro-net-chart', style={'height': '250px'}, config={'displayModeBar': False}),
+                    ], className='card-container', style={'backgroundColor': '#34495e', 'padding': '15px', 'borderRadius': '8px'}),
+                    
+                ], style={'flex': '2', 'display': 'flex', 'flexDirection': 'column', 'marginRight': '20px'}),
+                
+                # Right Column: Legacy Report Matrix
+                html.Div([
+                    html.H4("Legacy Report Summary", style={'color': '#ecf0f1', 'marginBottom': '15px', 'textAlign': 'center'}),
+                    dash_table.DataTable(
+                        id='cot-pro-legacy-table',
+                        columns=[
+                            {'name': 'Type', 'id': 'Type'},
+                            {'name': 'Long', 'id': 'Long', 'presentation': 'markdown'},
+                            {'name': 'Short', 'id': 'Short', 'presentation': 'markdown'},
+                            {'name': 'Spread', 'id': 'Spread', 'presentation': 'markdown'},
+                            {'name': 'Net', 'id': 'Net', 'presentation': 'markdown'},
+                        ],
+                        style_header={'backgroundColor': '#2c3e50', 'color': 'white', 'fontWeight': 'bold', 'border': '1px solid #7f8c8d'},
+                        style_cell={'backgroundColor': '#34495e', 'color': '#ecf0f1', 'border': '1px solid #7f8c8d', 'textAlign': 'center', 'fontFamily': 'Segoe UI'},
+                        style_data_conditional=[
+                            {'if': {'filter_query': '{Type} = "Commercials"'}, 'color': '#e74c3c', 'fontWeight': 'bold'},
+                            {'if': {'filter_query': '{Type} = "Non-Commercials"'}, 'color': '#2ecc71', 'fontWeight': 'bold'},
+                            {'if': {'filter_query': '{Type} = "Small Traders"'}, 'color': '#f39c12', 'fontWeight': 'bold'},
+                        ],
+                        markdown_options={'html': True} # Enable HTML in markdown if needed, or just markdown
+                    )
+                ], className='card-container', style={'flex': '1', 'backgroundColor': '#34495e', 'padding': '15px', 'borderRadius': '8px', 'overflowY': 'auto'})
+                
+            ], style={'display': 'flex', 'flexDirection': 'row', 'marginBottom': '20px'}),
+            
+            # Bottom Row: Gauges (Left) + Donuts (Right)
+            html.Div([
+                # Gauges
+                html.Div([
+                    html.H4("Sentiment Gauges", style={'color': '#ecf0f1', 'marginBottom': '10px', 'textAlign': 'center'}),
+                    dcc.Graph(id='cot-pro-gauges', style={'height': '300px'})
+                ], className='card-container', style={'flex': '1', 'backgroundColor': '#34495e', 'padding': '15px', 'borderRadius': '8px', 'marginRight': '20px'}),
+                
+                # Donuts
+                html.Div([
+                    html.H4("Long vs Short Ratio", style={'color': '#ecf0f1', 'marginBottom': '10px', 'textAlign': 'center'}),
+                    dcc.Graph(id='cot-pro-donuts', style={'height': '300px'})
+                ], className='card-container', style={'flex': '1', 'backgroundColor': '#34495e', 'padding': '15px', 'borderRadius': '8px'})
+                
+            ], style={'display': 'flex', 'flexDirection': 'row', 'height': '350px'})
+            
+        ]), # End pro view
         
     ], style={'backgroundColor': '#1a252f', 'minHeight': '100vh', 'padding': '20px'})
 
 # Callbacks
 def register_callbacks(dash_app):
     
-    # 1. Update Visibility of Filters based on Tab
+    # 1. Update Visibility of Filters AND Views based on Tab
     @dash_app.callback(
         [Output('summary-filters-container', 'style'),
-         Output('historical-filters-container', 'style')],
+         Output('historical-filters-container', 'style'),
+         Output('cot-standard-view', 'style'),
+         Output('cot-pro-view', 'style')],
         [Input('cot-view-tabs', 'value')]
     )
-    def toggle_filters(selected_tab):
-        if selected_tab == 'summary':
-            return {'display': 'block'}, {'display': 'none'}
-        else:
-            return {'display': 'none'}, {'display': 'block'}
+    def toggle_views(selected_tab):
+        # Filters: Summary gets Summary Filters. Historical & Pro get Asset Selector.
+        # Views: Summary & Historical get Standard View. Pro gets Pro View.
+        
+        filters_summary = {'display': 'block'} if selected_tab == 'summary' else {'display': 'none'}
+        filters_asset = {'display': 'none'} if selected_tab == 'summary' else {'display': 'block'}
+        
+        view_standard = {'display': 'block'} if selected_tab in ['summary', 'historical'] else {'display': 'none'}
+        view_pro = {'display': 'block'} if selected_tab == 'pro' else {'display': 'none'}
+        
+        return filters_summary, filters_asset, view_standard, view_pro
 
     # 2. Main Update Callback
     # --- Callbacks ---
@@ -165,6 +241,11 @@ def register_callbacks(dash_app):
          Output('cot-index-chart', 'figure'),
          Output('cot-net-change-pct-chart', 'figure'),
          Output('cot-long-short-pct-chart', 'figure'),
+         Output('cot-pro-price-chart', 'figure'),
+         Output('cot-pro-net-chart', 'figure'),
+         Output('cot-pro-legacy-table', 'data'),
+         Output('cot-pro-gauges', 'figure'),
+         Output('cot-pro-donuts', 'figure'),
          Output('cot-debug-output', 'children')],
         [Input('cot-view-tabs', 'value'),
          Input('cot-trader-filter', 'value'), 
@@ -172,14 +253,206 @@ def register_callbacks(dash_app):
     )
     def update_dashboard(view_mode, trader_filter, currency_select):
         debug_msg = "Status: OK"
+        
+        # Default Returns (Empty)
+        empty_fig = go.Figure()
+        empty_data = []
+        
         try:
-            from db.models import ASSET_MODELS
+            from db.models import ASSET_MODELS, PriceData
             
             data = []
             
             # --- FETCH DATA ---
             with current_app.app_context():
-                if view_mode == 'summary':
+                
+                # --- PRO VIEW LOGIC ---
+                if view_mode == 'pro':
+                    # 1. Fetch COT Data
+                    ModelClass = ASSET_MODELS.get(currency_select)
+                    if not ModelClass:
+                        return [], [], empty_fig, empty_fig, empty_fig, empty_fig, empty_fig, empty_fig, empty_data, empty_fig, empty_fig, "Error: Asset model not found"
+                    
+                    # Get Latest Record for Table/Gauges
+                    latest_rec = ModelClass.query.order_by(ModelClass.date.desc()).first()
+                    # Get History for Chart
+                    history_recs = ModelClass.query.order_by(ModelClass.date.asc()).all()
+                    
+                    if not latest_rec:
+                         return [], [], empty_fig, empty_fig, empty_fig, empty_fig, empty_fig, empty_fig, empty_data, empty_fig, empty_fig, "Error: No data"
+
+                    # 2. Fetch Price Data (If available)
+                    # Map COT Asset to Price Pair
+                    PRICE_MAP = {
+                        'EUR': 'EUR/USD', 'GBP': 'GBP/USD', 'JPY': 'USD/JPY', 'CHF': 'USD/CHF',
+                        'CAD': 'USD/CAD', 'AUD': 'AUD/USD', 'NZD': 'NZD/USD',
+                        'BTC': 'BTC/USD', 'ETH': 'ETH/USD', 'GOLD': 'XAU/USD', 'SILVER': 'XAG/USD',
+                        'SP500': 'SPX', 'NAS100': 'NDX', 'USD': 'DXY' 
+                    }
+                    pair = PRICE_MAP.get(currency_select)
+                    price_df = pd.DataFrame()
+                    if pair:
+                        # Fetch Daily candles for chart
+                        p_recs = PriceData.query.filter_by(pair=pair).order_by(PriceData.datetime.asc()).all()
+                        if p_recs:
+                            price_data = [{'date': r.datetime, 'open': r.open, 'high': r.high, 'low': r.low, 'close': r.close} for r in p_recs]
+                            price_df = pd.DataFrame(price_data)
+
+                    # --- BUILD PRO COMPONENTS ---
+
+                    # A. Price Chart (Candlesticks)
+                    fig_price = go.Figure()
+                    if not price_df.empty:
+                        fig_price.add_trace(go.Candlestick(
+                            x=price_df['date'], open=price_df['open'], high=price_df['high'], low=price_df['low'], close=price_df['close'],
+                            name='Price'
+                        ))
+                    fig_price.update_layout(
+                        title=f"{currency_select} Price Action", 
+                        template='plotly_dark', 
+                        paper_bgcolor='rgba(0,0,0,0)', 
+                        plot_bgcolor='rgba(0,0,0,0)', 
+                        xaxis_rangeslider_visible=False,
+                        margin=dict(l=40, r=40, t=40, b=40)
+                    )
+
+                    # B. Net Positions Chart
+                    fig_net = go.Figure()
+                    cot_dates = [r.date for r in history_recs]
+                    net_nc_hist = [r.net_non_commercial for r in history_recs]
+                    net_comm_hist = [r.net_commercial for r in history_recs]
+                    
+                    fig_net.add_trace(go.Scatter(x=cot_dates, y=net_nc_hist, name='Net Non-Comm', line=dict(color='#2ecc71', width=2)))
+                    fig_net.add_trace(go.Scatter(x=cot_dates, y=net_comm_hist, name='Net Comm', line=dict(color='#e74c3c', width=2)))
+                    fig_net.add_trace(go.Scatter(x=cot_dates, y=[0]*len(cot_dates), name='Zero Line', line=dict(color='gray', width=1, dash='dash'), showlegend=False))
+                    
+                    fig_net.update_layout(
+                        title="Net Positions Trend", 
+                        template='plotly_dark', 
+                        paper_bgcolor='rgba(0,0,0,0)', 
+                        plot_bgcolor='rgba(0,0,0,0)',
+                        margin=dict(l=40, r=40, t=40, b=40),
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                    )
+
+                    # C. Legacy Report DataTable
+                    rec = latest_rec
+                    
+                    def fmt_cell(val, chg):
+                        val_str = f"**{val}**" if val is not None else "-"
+                        if chg and chg != 0:
+                            color = "#2ecc71" if chg > 0 else "#e74c3c"
+                            sign = "+" if chg > 0 else ""
+                            return f"{val_str} <span style='font-size:0.85em; color:{color}; margin-left:6px'>({sign}{chg})</span>"
+                        return val_str
+
+                    table_data = [
+                        {
+                            'Type': 'Commercials',
+                            'Long': fmt_cell(rec.commercial_long, rec.commercial_long_change),
+                            'Short': fmt_cell(rec.commercial_short, rec.commercial_short_change),
+                            'Spread': '-',
+                            'Net': fmt_cell(rec.net_commercial, rec.net_commercial_change)
+                        },
+                        {
+                            'Type': 'Non-Commercials',
+                            'Long': fmt_cell(rec.non_commercial_long, rec.non_commercial_long_change),
+                            'Short': fmt_cell(rec.non_commercial_short, rec.non_commercial_short_change),
+                            'Spread': fmt_cell(rec.non_commercial_spread, 0), # No change tracked usually
+                            'Net': fmt_cell(rec.net_non_commercial, rec.net_non_commercial_change)
+                        },
+                        {
+                            'Type': 'Small Traders',
+                            'Long': fmt_cell(rec.non_reportable_long, rec.non_reportable_long_change),
+                            'Short': fmt_cell(rec.non_reportable_short, rec.non_reportable_short_change),
+                            'Spread': '-',
+                            'Net': fmt_cell(rec.net_non_reportable, rec.net_non_reportable_change)
+                        },
+                        {
+                            'Type': 'Open Interest',
+                            'Long': f"**{rec.open_interest or 0}**", # Merged cell hack not possible in DataTable easily, so putting in Long for now, or maybe just a separate row logic?
+                            # Actually, for Open Interest, it usually spans. In DataTable, I can't span.
+                            # I will put it in the 'Net' column or 'Long' column and leave others empty.
+                            'Short': '',
+                            'Spread': '',
+                            'Net': ''
+                        }
+                    ]
+                    # Specific fix for Open Interest to look better:
+                    # Maybe just put it in the "Long" column but labeled nicely.
+                    table_data[-1] = {
+                        'Type': 'Open Interest',
+                        'Long': '',
+                        'Short': f"**{rec.open_interest or 0}**", # Center it visually?
+                        'Spread': '',
+                        'Net': ''
+                    }
+
+                    # D. Gauges (COT Index & RSI)
+                    fig_gauge = go.Figure()
+                    
+                    # COT Index Gauge
+                    idx_val = rec.cot_index_nc_3yr or 50
+                    fig_gauge.add_trace(go.Indicator(
+                        mode = "gauge+number",
+                        value = idx_val,
+                        title = {'text': "COT Index (3Yr)"},
+                        domain = {'x': [0, 0.45], 'y': [0, 1]},
+                        gauge = {'axis': {'range': [0, 100]},
+                                 'bar': {'color': "#3498db"},
+                                 'steps': [
+                                     {'range': [0, 20], 'color': "rgba(231, 76, 60, 0.3)"},
+                                     {'range': [80, 100], 'color': "rgba(46, 204, 113, 0.3)"}],
+                                 'threshold': {'line': {'color': "white", 'width': 4}, 'thickness': 0.75, 'value': idx_val}}
+                    ))
+                    
+                    # RSI Gauge
+                    rsi_val = rec.cot_rsi_13 or 50
+                    fig_gauge.add_trace(go.Indicator(
+                        mode = "gauge+number",
+                        value = rsi_val,
+                        title = {'text': "RSI (13)"},
+                        domain = {'x': [0.55, 1], 'y': [0, 1]},
+                        gauge = {'axis': {'range': [0, 100]},
+                                 'bar': {'color': "#9b59b6"}}
+                    ))
+                    fig_gauge.update_layout(template='plotly_dark', paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', margin=dict(l=20, r=20, t=30, b=20))
+ 
+                    # E. Donut Charts (Long vs Short)
+                    fig_donut = go.Figure()
+                    
+                    # Non-Comm Donut
+                    nc_l = rec.non_commercial_long or 0
+                    nc_s = rec.non_commercial_short or 0
+                    if (nc_l + nc_s) > 0:
+                        fig_donut.add_trace(go.Pie(
+                            labels=['Long', 'Short'], values=[nc_l, nc_s],
+                            name="Non-Commercials",
+                            marker_colors=['#2ecc71', '#e74c3c'],
+                            domain={'x': [0, 0.45]},
+                            hole=.6,
+                            title="Non-Commercials"
+                        ))
+                        
+                    # Commercial Donut
+                    c_l = rec.commercial_long or 0
+                    c_s = rec.commercial_short or 0
+                    if (c_l + c_s) > 0:
+                         fig_donut.add_trace(go.Pie(
+                            labels=['Long', 'Short'], values=[c_l, c_s],
+                            name="Commercials",
+                            marker_colors=['#2ecc71', '#e74c3c'],
+                            domain={'x': [0.55, 1]},
+                            hole=.6,
+                            title="Commercials"
+                        ))
+                    
+                    fig_donut.update_layout(template='plotly_dark', paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', showlegend=False, margin=dict(l=20, r=20, t=30, b=20))
+
+                    return [], [], empty_fig, empty_fig, empty_fig, empty_fig, fig_price, fig_net, table_data, fig_gauge, fig_donut, debug_msg
+
+                
+                elif view_mode == 'summary':
                     # Fetch LATEST record from EACH table
                     for code, ModelClass in ASSET_MODELS.items():
                         try:
@@ -254,7 +527,6 @@ def register_callbacks(dash_app):
             fig2 = go.Figure()
             fig3 = go.Figure()
             fig4 = go.Figure()
-
 
 
             # Define Columns
@@ -410,7 +682,7 @@ def register_callbacks(dash_app):
                     xaxis=dict(range=[0, 100], title='Percentage')
                 )
 
-            else:
+            elif view_mode == 'historical':
                 # History Mode (Time Series)
                 # Sort for charting
                 sorted_data = sorted(data, key=lambda x: x['Date'])
@@ -438,11 +710,13 @@ def register_callbacks(dash_app):
                 fig4.update_layout(title=f"Open Interest History: {currency_select}", template='plotly_dark', paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
 
             debug_msg = f"Loaded {len(data)} rows. Mode: {view_mode}"
-            return data, cols, fig1, fig2, fig3, fig4, debug_msg
+            # Returns: table_data, table_cols, fig1, fig2, fig3, fig4, pro_price, pro_net, pro_table_data, pro_gauge, pro_donut, debug
+            return data, cols, fig1, fig2, fig3, fig4, empty_fig, empty_fig, empty_data, empty_fig, empty_fig, debug_msg
             
         except Exception as e:
             err_msg = f"Error: {str(e)}\n{traceback.format_exc()}"
             print(err_msg)
+            return [], [], empty_fig, empty_fig, empty_fig, empty_fig, empty_fig, empty_fig, empty_data, empty_fig, empty_fig, err_msg
     # 3. Refresh Data Callback
     @dash_app.callback(
         Output('cot-refresh-status', 'children'),
