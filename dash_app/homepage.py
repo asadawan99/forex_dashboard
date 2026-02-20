@@ -271,7 +271,11 @@ def create_homepage_layout():
                 html.H3("CSI Data", style={'textAlign': 'center', 'color': '#34495e', 'marginBottom': '15px'}),
                 html.Div(id='csi-table-container', children=create_csi_wide_table())
             ], style={'width': '33%', 'display': 'inline-block', 'verticalAlign': 'top', 'padding': '15px'})
-        ], style={'marginBottom': '30px'})
+        ], style={'marginBottom': '30px'}),
+        
+        # New COT Weekly Summary Section
+        html.Div(id='cot-summary-container', style={'marginTop': '30px', 'width': '100%'})
+        
     ], style={'padding': '20px', 'backgroundColor': '#f8f9fa'})
 
 layout = create_homepage_layout()
@@ -303,3 +307,84 @@ def register_callbacks(dash_app):
         if not best_pairs_df.empty and 'Score Difference' in best_pairs_df.columns:
             best_pairs_df = best_pairs_df[best_pairs_df['Score Difference'] > 5]
         return make_best_pairs_table(best_pairs_df)
+
+    @dash_app.callback(
+        Output('cot-summary-container', 'children'),
+        Input('cot-summary-container', 'id')
+    )
+    def update_cot_summary(_):
+        from db.models import ASSET_MODELS
+        from flask import current_app
+        from dash.dash_table.Format import Format, Scheme, Sign, Symbol
+
+        data = []
+        try:
+            with current_app.app_context():
+                for code, ModelClass in ASSET_MODELS.items():
+                    try:
+                        rec = ModelClass.query.order_by(ModelClass.date.desc()).first()
+                        if rec:
+                            data.append({
+                                'Currency': rec.currency, 
+                                'Date': rec.date.strftime('%Y-%m-%d') if rec.date else "",
+                                'Open Interest': rec.open_interest or 0,
+                                'Net Non-Comm': rec.net_non_commercial or 0,
+                                'Net NC Change': rec.net_non_commercial_change or 0,
+                                'NC Long': rec.non_commercial_long or 0,
+                                'NC Short': rec.non_commercial_short or 0,
+                                '% Long of NC': rec.nc_long_pct or 0,
+                                '% Short of NC': rec.nc_short_pct or 0,
+                                'Net Comm': rec.net_commercial or 0,
+                                'Net Comm Change': rec.net_commercial_change or 0,
+                                'Net Small': rec.net_non_reportable or 0,
+                                'COT Index (3Yr)': rec.cot_index_nc_3yr or 0,
+                                'Flip Signal': rec.flip_signal,
+                                'Bias': rec.bias,
+                            })
+                    except Exception as e:
+                        logger.error(f"Error fetching data for {code}: {e}")
+        except Exception as e:
+            logger.error(f"Could not load COT summary: {e}")
+            return html.Div("Error loading COT summary")
+
+        cols = [
+            {"name": "Date", "id": "Date", "type": "text"},
+            {"name": "Currency", "id": "Currency", "type": "text"},
+            {"name": "Open Interest", "id": "Open Interest", "type": "numeric", "format": Format(group=',')},
+            {"name": "Net Non-Comm", "id": "Net Non-Comm", "type": "numeric", "format": Format(group=',')},
+            {"name": "Net NC Change", "id": "Net NC Change", "type": "numeric", "format": Format(group=',').sign(Sign.positive)},
+            {"name": "NC Long", "id": "NC Long", "type": "numeric", "format": Format(group=',')},
+            {"name": "NC Short", "id": "NC Short", "type": "numeric", "format": Format(group=',')},
+            {"name": "% Long of NC", "id": "% Long of NC", "type": "numeric", "format": Format(precision=1, scheme=Scheme.fixed).symbol(Symbol.yes).symbol_suffix('%')},
+            {"name": "% Short of NC", "id": "% Short of NC", "type": "numeric", "format": Format(precision=1, scheme=Scheme.fixed).symbol(Symbol.yes).symbol_suffix('%')},
+            {"name": "Net Comm", "id": "Net Comm", "type": "numeric", "format": Format(group=',')},
+            {"name": "Net Comm Change", "id": "Net Comm Change", "type": "numeric", "format": Format(group=',').sign(Sign.positive)},
+            {"name": "Net Small", "id": "Net Small", "type": "numeric", "format": Format(group=',')},
+            {"name": "COT Index (3Yr)", "id": "COT Index (3Yr)", "type": "numeric", "format": Format(precision=1, scheme=Scheme.fixed)},
+            {"name": "Flip", "id": "Flip Signal", "type": "text"},
+            {"name": "Bias", "id": "Bias", "type": "text"},
+        ]
+
+        table = dash_table.DataTable(
+            data=data,
+            columns=cols,
+            style_table={'overflowX': 'auto', 'marginBottom': '20px', 'borderRadius': '8px'},
+            style_header={'backgroundColor': '#2c3e50', 'color': 'white', 'fontWeight': 'bold', 'textAlign': 'center', 'border': '1px solid #7f8c8d'},
+            style_cell={'backgroundColor': '#34495e', 'color': '#ecf0f1', 'border': '1px solid #7f8c8d', 'textAlign': 'center', 'padding': '5px'},
+            style_data_conditional=[
+                {'if': {'filter_query': '{Net NC Change} > 0', 'column_id': 'Net NC Change'}, 'color': '#2ecc71', 'fontWeight': 'bold'},
+                {'if': {'filter_query': '{Net NC Change} < 0', 'column_id': 'Net NC Change'}, 'color': '#e74c3c', 'fontWeight': 'bold'},
+                {'if': {'filter_query': '{Net Comm Change} > 0', 'column_id': 'Net Comm Change'}, 'color': '#2ecc71', 'fontWeight': 'bold'},
+                {'if': {'filter_query': '{Net Comm Change} < 0', 'column_id': 'Net Comm Change'}, 'color': '#e74c3c', 'fontWeight': 'bold'},
+                {'if': {'filter_query': '{Flip Signal} = "Bullish Flip"', 'column_id': 'Flip Signal'}, 'backgroundColor': '#1e8449', 'color': 'white', 'fontWeight': 'bold'},
+                {'if': {'filter_query': '{Flip Signal} = "Bearish Flip"', 'column_id': 'Flip Signal'}, 'backgroundColor': '#c0392b', 'color': 'white', 'fontWeight': 'bold'},
+                {'if': {'filter_query': '{Bias} = "Bullish"', 'column_id': 'Bias'}, 'color': '#2ecc71', 'fontWeight': 'bold'},
+                {'if': {'filter_query': '{Bias} = "Bearish"', 'column_id': 'Bias'}, 'color': '#e74c3c', 'fontWeight': 'bold'}
+            ],
+            sort_action="native"
+        )
+        return html.Div([
+            html.H3("COT Weekly Summary", style={'textAlign': 'center', 'color': '#2c3e50', 'marginBottom': '15px'}),
+            table
+        ])
+
