@@ -540,13 +540,19 @@ def register_callbacks(dash_app):
             t_filter = trader_filter if view_mode == 'summary' else 'all'
             
             if t_filter in ['all', 'non-comm']:
-                cols.extend([
+                nc_cols = [
                     {"name": "Net Non-Comm", "id": "Net Non-Comm", "type": "numeric", "format": Format(group=',')},
                     {"name": "Net NC Change", "id": "Net NC Change", "type": "numeric", "format": Format(group=',').sign(Sign.positive)},
                     {"name": "NC Long", "id": "Non-Comm Long", "type": "numeric", "format": Format(group=',')},
                     {"name": "NC Short", "id": "Non-Comm Short", "type": "numeric", "format": Format(group=',')},
-                    {"name": "% Long", "id": "% NC Long", "type": "numeric", "format": Format(precision=1, scheme=Scheme.fixed).symbol(Symbol.yes).symbol_suffix('%')},
+                ]
+                if view_mode == 'historical':
+                    nc_cols.append({"name": "NC Spread", "id": "Non-Comm Spread", "type": "numeric", "format": Format(group=',')})
+                nc_cols.extend([
+                    {"name": "% Long of NC", "id": "% NC Long", "type": "numeric", "format": Format(precision=1, scheme=Scheme.fixed).symbol(Symbol.yes).symbol_suffix('%')},
+                    {"name": "% Short of NC", "id": "% NC Short", "type": "numeric", "format": Format(precision=1, scheme=Scheme.fixed).symbol(Symbol.yes).symbol_suffix('%')},
                 ])
+                cols.extend(nc_cols)
                 
             if t_filter in ['all', 'comm']:
                 cols.extend([
@@ -557,10 +563,16 @@ def register_callbacks(dash_app):
                 ])
                 
             if t_filter in ['all', 'non-rep']:
-                cols.extend([
+                small_cols = [
                     {"name": "Net Small", "id": "Net Small", "type": "numeric", "format": Format(group=',')},
                     {"name": "Net Small Change", "id": "Net Small Change", "type": "numeric", "format": Format(group=',').sign(Sign.positive)},
-                ])
+                ]
+                if view_mode == 'historical':
+                    small_cols.extend([
+                        {"name": "Retail Long", "id": "Small Long", "type": "numeric", "format": Format(group=',')},
+                        {"name": "Retail Short", "id": "Small Short", "type": "numeric", "format": Format(group=',')},
+                    ])
+                cols.extend(small_cols)
 
             if t_filter == 'all':
                 cols.extend([
