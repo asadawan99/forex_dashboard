@@ -414,18 +414,17 @@ def save_records(app, records):
             
             if not model: continue
             
-            exists = model.query.filter_by(date=rec['date']).first()
+            # Use currency and date to uniquely identify a record, to avoid duplicates on overlapping job runs
+            exists = model.query.filter_by(currency=symbol, date=rec['date']).first()
             if exists:
                 for k, v in rec.items():
-                    if k != 'currency': # currency col exists but is constant
+                    if k != 'currency' and k != 'id': # currency col exists but is constant, keep id
                         setattr(exists, k, v)
             else:
-                # remove 'currency' from dict if model assumes it? 
-                # Our model has 'currency' column so we can pass it.
                 db.session.add(model(**rec))
             count += 1
         db.session.commit()
-        logger.info(f"Saved {count} records")
+        logger.info(f"Saved {count} unique records (UPSERT applied)")
 
 # --- CALCULATION LOGIC ---
 
@@ -462,11 +461,15 @@ def calculate_metrics_all(app):
     logger.info("Calculating metrics...")
     from db.models import db 
     with app.app_context():
+        # Force fresh connections before starting long calculations
+        db.engine.dispose()
+        
         # Iterate over all models in ASSET_MODELS
         from db.models import ASSET_MODELS
         
         for curr, ModelClass in ASSET_MODELS.items():
             records = ModelClass.query.order_by(ModelClass.date.asc()).all()
+
             if not records: continue
             
             data = []
@@ -485,6 +488,8 @@ def calculate_metrics_all(app):
                     'net_comm': r.net_commercial or 0,
                     'net_nr': r.net_non_reportable or 0
                 })
+                
+            db.session.commit() # End read transaction immediately after pulling data in memory to avoid idle-in-transaction drop
             
             df = pd.DataFrame(data)
             
@@ -570,9 +575,12 @@ def calculate_metrics_all(app):
                     'index_52w': None if pd.isna(row['idx_nc_3yr']) else float(row['idx_nc_3yr'])
                 })
             
-            # Perform bulk update
+            # Perform bulk update in chunks to avoid PgBouncer connection drops
             if update_mappings:
-                db.session.bulk_update_mappings(ModelClass, update_mappings)
+                chunk_size = 50
+                for i in range(0, len(update_mappings), chunk_size):
+                    chunk = update_mappings[i:i+chunk_size]
+                    db.session.bulk_update_mappings(ModelClass, chunk)
                 db.session.commit()
         
         logger.info("Metrics calculated successfully.")
