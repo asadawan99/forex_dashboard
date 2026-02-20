@@ -533,42 +533,48 @@ def calculate_metrics_all(app):
             df.loc[df['idx_nc_3yr'] >= 80, 'bias'] = 'Bullish'
             df.loc[df['idx_nc_3yr'] <= 20, 'bias'] = 'Bearish'
             
-            # Update DB
+            # Bulk Update
+            update_mappings = []
             for idx, row in df.iterrows():
-                rec = ModelClass.query.get(int(row['id']))
-                if rec:
-                    rec.oi_change = row['oi_chg']
-                    rec.non_commercial_long_change = row['nc_long_chg']
-                    rec.non_commercial_short_change = row['nc_short_chg']
-                    rec.net_non_commercial_change = row['net_nc_chg']
-                    rec.commercial_long_change = row['comm_long_chg']
-                    rec.commercial_short_change = row['comm_short_chg']
-                    rec.net_commercial_change = row['net_comm_chg']
-                    rec.non_reportable_long_change = row['nr_long_chg']
-                    rec.non_reportable_short_change = row['nr_short_chg']
-                    rec.net_non_reportable_change = row['net_nr_chg']
+                update_mappings.append({
+                    'id': int(row['id']),
+                    'oi_change': None if pd.isna(row['oi_chg']) else float(row['oi_chg']),
+                    'non_commercial_long_change': None if pd.isna(row['nc_long_chg']) else float(row['nc_long_chg']),
+                    'non_commercial_short_change': None if pd.isna(row['nc_short_chg']) else float(row['nc_short_chg']),
+                    'net_non_commercial_change': None if pd.isna(row['net_nc_chg']) else float(row['net_nc_chg']),
+                    'commercial_long_change': None if pd.isna(row['comm_long_chg']) else float(row['comm_long_chg']),
+                    'commercial_short_change': None if pd.isna(row['comm_short_chg']) else float(row['comm_short_chg']),
+                    'net_commercial_change': None if pd.isna(row['net_comm_chg']) else float(row['net_comm_chg']),
+                    'non_reportable_long_change': None if pd.isna(row['nr_long_chg']) else float(row['nr_long_chg']),
+                    'non_reportable_short_change': None if pd.isna(row['nr_short_chg']) else float(row['nr_short_chg']),
+                    'net_non_reportable_change': None if pd.isna(row['net_nr_chg']) else float(row['net_nr_chg']),
                     
-                    rec.nc_long_pct = row['nc_long_pct']
-                    rec.nc_short_pct = row['nc_short_pct']
-                    rec.comm_long_pct = row['comm_long_pct']
-                    rec.comm_short_pct = row['comm_short_pct']
+                    'nc_long_pct': None if pd.isna(row['nc_long_pct']) else float(row['nc_long_pct']),
+                    'nc_short_pct': None if pd.isna(row['nc_short_pct']) else float(row['nc_short_pct']),
+                    'comm_long_pct': None if pd.isna(row['comm_long_pct']) else float(row['comm_long_pct']),
+                    'comm_short_pct': None if pd.isna(row['comm_short_pct']) else float(row['comm_short_pct']),
                     
-                    rec.cot_index_nc_3yr = row['idx_nc_3yr']
-                    rec.cot_index_comm_3yr = row['idx_comm_3yr']
-                    rec.wilco_index_comm = row['wilco_idx']
-                    rec.wilco_index_nc = 0 
+                    'cot_index_nc_3yr': None if pd.isna(row['idx_nc_3yr']) else float(row['idx_nc_3yr']),
+                    'cot_index_comm_3yr': None if pd.isna(row['idx_comm_3yr']) else float(row['idx_comm_3yr']),
+                    'wilco_index_comm': None if pd.isna(row['wilco_idx']) else float(row['wilco_idx']),
+                    'wilco_index_nc': 0.0,
                     
-                    rec.cot_rsi_13 = row['rsi_13']
-                    rec.cot_rsi_26 = row['rsi_26']
-                    rec.cot_rsi_52 = row['rsi_52']
+                    'cot_rsi_13': None if pd.isna(row['rsi_13']) else float(row['rsi_13']),
+                    'cot_rsi_26': None if pd.isna(row['rsi_26']) else float(row['rsi_26']),
+                    'cot_rsi_52': None if pd.isna(row['rsi_52']) else float(row['rsi_52']),
                     
-                    rec.net_nc_4wk_avg = row['net_nc_4wk']
-                    rec.net_nc_13wk_avg = row['net_nc_13wk']
-                    rec.flip_signal = row['flip']
-                    rec.bias = row['bias']
-                    # Map to legacy
-                    rec.index_52w = row['idx_nc_3yr']
-        db.session.commit()
+                    'net_nc_4wk_avg': None if pd.isna(row['net_nc_4wk']) else float(row['net_nc_4wk']),
+                    'net_nc_13wk_avg': None if pd.isna(row['net_nc_13wk']) else float(row['net_nc_13wk']),
+                    'flip_signal': str(row['flip']),
+                    'bias': str(row['bias']),
+                    'index_52w': None if pd.isna(row['idx_nc_3yr']) else float(row['idx_nc_3yr'])
+                })
+            
+            # Perform bulk update
+            if update_mappings:
+                db.session.bulk_update_mappings(ModelClass, update_mappings)
+                db.session.commit()
+        
         logger.info("Metrics calculated successfully.")
 
 def refresh_asset_data(app, currency_code, full_history=False):
