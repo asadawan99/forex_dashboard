@@ -168,6 +168,8 @@ def run_pulse_analysis(target_timeframe=None):
     """
     if not init_supabase():
         logger.error("Supabase initialization failed. Exiting analysis.")
+        if os.getenv('GITHUB_ACTIONS') == 'true':
+            raise ValueError("❌ GITHUB ACTION ERROR: SUPABASE_URL or SUPABASE_KEY secret is missing in GitHub Actions Secrets!")
         return {"successful": 0, "total_pairs": 0}
     
     tfs = [target_timeframe] if target_timeframe and target_timeframe in TIMEFRAMES else TIMEFRAMES
@@ -179,17 +181,20 @@ def run_pulse_analysis(target_timeframe=None):
         for pair in FOREX_PAIRS:
             count += 1
             logger.info(f"({count}/{total}) Analyzing {pair} {timeframe}...")
-            df = fetch_ohlcv_data(pair, timeframe)
-            if df is None:
-                logger.warning(f"Skipping {pair} {timeframe} (insufficient data)")
-                continue
-            direction, sma20, sma50 = calculate_sma_trend(df)
-            base_currency, quote_currency = pair.split('/')
-            base_score, quote_score = assign_scores(direction)
-            score = (base_score + quote_score) / 2
-            delete_existing_pulse_score(pair, timeframe)
-            insert_new_pulse_score(pair, timeframe, direction, base_currency, base_score, quote_currency, quote_score, score)
-            successful_count += 1
+            try:
+                df = fetch_ohlcv_data(pair, timeframe)
+                if df is None:
+                    logger.warning(f"Skipping {pair} {timeframe} (insufficient data)")
+                    continue
+                direction, sma20, sma50 = calculate_sma_trend(df)
+                base_currency, quote_currency = pair.split('/')
+                base_score, quote_score = assign_scores(direction)
+                score = (base_score + quote_score) / 2
+                delete_existing_pulse_score(pair, timeframe)
+                insert_new_pulse_score(pair, timeframe, direction, base_currency, base_score, quote_currency, quote_score, score)
+                successful_count += 1
+            except Exception as pair_err:
+                logger.error(f"Error analyzing {pair} {timeframe}: {pair_err}")
     logger.info("\nPulse Analysis complete. pulse_scores now contains only the latest results for all pairs and timeframes.")
     return {"successful": successful_count, "total_pairs": total}
 

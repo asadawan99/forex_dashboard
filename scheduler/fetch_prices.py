@@ -190,6 +190,8 @@ def insert_candles(candles: List[Dict]) -> int:
 def fetch_and_store_all():
     if not supabase:
         logger.error("Supabase client is not initialized. Please ensure SUPABASE_URL and SUPABASE_KEY are set.")
+        if os.getenv('GITHUB_ACTIONS') == 'true':
+            raise ValueError("❌ GITHUB ACTION ERROR: SUPABASE_URL or SUPABASE_KEY secret is missing in GitHub Actions Secrets!")
         return
     for pair in FOREX_PAIRS:
         for interval in INTERVALS:
