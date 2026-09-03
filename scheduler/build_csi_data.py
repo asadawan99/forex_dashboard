@@ -56,18 +56,21 @@ def fetch_price_data(pair, interval, since=None):
 def upsert_csi(df):
     if df.empty or not supabase:
         return
-    # Supabase upsert: must match unique constraint (currency, csi_timestamp, timeframe)
-    # Use 'strength' column name to match database schema
-    records = df[['currency', 'csi_timestamp', 'timeframe', 'strength']].to_dict(orient='records')
-    # Convert numpy types to native Python types for JSON serialization
-    for rec in records:
-        rec['strength'] = float(rec['strength']) if rec['strength'] is not None else None
-        rec['csi_timestamp'] = pd.to_datetime(rec['csi_timestamp']).isoformat()
-    # Upsert in batches
-    for i in range(0, len(records), BATCH_SIZE):
-        batch = records[i:i+BATCH_SIZE]
-        response = supabase.table(CSI_TABLE_NAME).upsert(batch, on_conflict="currency,csi_timestamp,timeframe").execute()
-        logger.info(f"Upserted {len(batch)} CSI rows.")
+    try:
+        # Supabase upsert: must match unique constraint (currency, csi_timestamp, timeframe)
+        # Use 'strength' column name to match database schema
+        records = df[['currency', 'csi_timestamp', 'timeframe', 'strength']].to_dict(orient='records')
+        # Convert numpy types to native Python types for JSON serialization
+        for rec in records:
+            rec['strength'] = float(rec['strength']) if rec['strength'] is not None else None
+            rec['csi_timestamp'] = pd.to_datetime(rec['csi_timestamp']).isoformat()
+        # Upsert in batches
+        for i in range(0, len(records), BATCH_SIZE):
+            batch = records[i:i+BATCH_SIZE]
+            response = supabase.table(CSI_TABLE_NAME).upsert(batch, on_conflict="currency,csi_timestamp,timeframe").execute()
+            logger.info(f"Upserted {len(batch)} CSI rows.")
+    except Exception as e:
+        logger.error(f"Error upserting CSI data: {e}")
 
 def cleanup_old_csi_data(interval, max_points=500):
     """

@@ -22,10 +22,12 @@ TWELVE_DATA_API_KEY = os.getenv('TWELVE_DATA_API_KEY')
 
 # Debug: Print Supabase URL and Key (mask key for security)
 print(f"SUPABASE_URL: {SUPABASE_URL}")
-if SUPABASE_KEY:
+if SUPABASE_KEY and len(SUPABASE_KEY) >= 16:
     print(f"SUPABASE_KEY: {SUPABASE_KEY[:8]}...{SUPABASE_KEY[-8:]}")
+elif SUPABASE_KEY:
+    print("SUPABASE_KEY is set")
 else:
-    print("SUPABASE_KEY is None! Check your config.env file.")
+    print("SUPABASE_KEY is None! Check your environment variables.")
 
 # --- Configure logging ---
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
