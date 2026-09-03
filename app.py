@@ -19,7 +19,6 @@ def create_app():
         print("✅ Database initialized successfully")
     except Exception as e:
         print(f"❌ Database initialization failed: {e}")
-        return None
     
     init_dash(app)  # Attach Dash app
     start_scheduler(app)  # Start scheduler
