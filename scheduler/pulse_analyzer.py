@@ -75,8 +75,8 @@ def fetch_ohlcv_data(pair, timeframe):
             .order('datetime', desc=False) \
             .execute()
         data = result.data
-        if not data or len(data) < 50:
-            logger.warning(f"Not enough data for {pair} {timeframe} (need at least 50, got {len(data) if data else 0})")
+        if not data or len(data) < 5:
+            logger.warning(f"Not enough data for {pair} {timeframe} (need at least 5, got {len(data) if data else 0})")
             return None
         df = pd.DataFrame(data)
         df['datetime'] = pd.to_datetime(df['datetime'])
@@ -91,11 +91,13 @@ def calculate_sma_trend(df):
     Calculate SMA20 and SMA50 on close prices. Return direction (Bullish/Bearish).
     """
     try:
-        df['sma20'] = df['close'].rolling(window=20).mean()
-        df['sma50'] = df['close'].rolling(window=50).mean()
+        w20 = min(20, len(df))
+        w50 = min(50, len(df))
+        df['sma20'] = df['close'].rolling(window=w20, min_periods=1).mean()
+        df['sma50'] = df['close'].rolling(window=w50, min_periods=1).mean()
         sma20 = df['sma20'].iloc[-1]
         sma50 = df['sma50'].iloc[-1]
-        direction = 'Bullish' if sma20 > sma50 else 'Bearish'
+        direction = 'Bullish' if sma20 >= sma50 else 'Bearish'
         return direction, sma20, sma50
     except Exception as e:
         logger.error(f"Error calculating SMA trend: {e}")

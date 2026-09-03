@@ -49,7 +49,7 @@ FOREX_PAIRS = [
 ]
 INTERVALS = ['1h', '4h', '1day']
 TWELVE_DATA_BASE_URL = "https://api.twelvedata.com/time_series"
-RATE_LIMIT_DELAY = 8  # seconds between API calls
+RATE_LIMIT_DELAY = 8.5  # seconds between API calls (safely under Twelve Data 8 calls/min limit)
 
 # --- Get latest candle datetime from Supabase ---
 def get_latest_candle_datetime(pair: str, interval: str) -> Optional[datetime]:
@@ -74,7 +74,7 @@ def get_latest_candle_datetime(pair: str, interval: str) -> Optional[datetime]:
         return None
 
 # --- Fetch new candles from Twelve Data API ---
-def fetch_new_candles(pair: str, interval: str, start_dt: Optional[datetime]) -> List[Dict]:
+def fetch_new_candles(pair: str, interval: str, start_dt: Optional[datetime], retries: int = 2) -> List[Dict]:
     params = {
         'symbol': pair,
         'interval': interval,
@@ -85,42 +85,55 @@ def fetch_new_candles(pair: str, interval: str, start_dt: Optional[datetime]) ->
     if start_dt:
         # Add 1 second to avoid overlap with last stored candle
         params['start_date'] = (start_dt + timedelta(seconds=1)).strftime('%Y-%m-%d %H:%M:%S')
-    # end_date defaults to now if not provided
-    try:
-        logger.info(f"Fetching new candles for {pair} ({interval}) from {params.get('start_date', 'beginning')} to now...")
-        response = requests.get(TWELVE_DATA_BASE_URL, params=params, timeout=30)
-        response.raise_for_status()
-        data = response.json()
-        if 'status' in data and data['status'] == 'error':
-            logger.error(f"API Error for {pair} ({interval}): {data.get('message', 'Unknown error')}")
-            return []
-        if 'values' not in data:
-            logger.info(f"No new data returned for {pair} ({interval})")
-            return []
-        candles = []
-        for candle in data['values']:
-            try:
-                dt = dateutil_parser.parse(candle['datetime'])
-                if dt.tzinfo is None:
-                    dt = dt.replace(tzinfo=timezone.utc)
+    
+    for attempt in range(retries + 1):
+        try:
+            logger.info(f"Fetching new candles for {pair} ({interval}) from {params.get('start_date', 'beginning')} to now...")
+            response = requests.get(TWELVE_DATA_BASE_URL, params=params, timeout=30)
+            response.raise_for_status()
+            data = response.json()
+            if isinstance(data, dict) and data.get('status') == 'error':
+                msg = data.get('message', '')
+                code = data.get('code')
+                if code == 429 or 'API credits' in msg or 'rate limit' in msg.lower():
+                    logger.warning(f"⚠️ Twelve Data rate limit hit for {pair} ({interval}). Sleeping 60s to reset credits window... (Attempt {attempt+1}/{retries+1})")
+                    time.sleep(60)
+                    continue
                 else:
-                    dt = dt.astimezone(timezone.utc)
-                candles.append({
-                    'pair': pair,
-                    'interval': interval,
-                    'datetime': dt,
-                    'open': float(candle['open']),
-                    'high': float(candle['high']),
-                    'low': float(candle['low']),
-                    'close': float(candle['close']),
-                    'volume': float(candle.get('volume', 0))
-                })
-            except Exception as e:
-                logger.warning(f"Error parsing candle for {pair} ({interval}): {e}")
-        return candles
-    except Exception as e:
-        logger.error(f"Error fetching candles for {pair} ({interval}): {e}")
-        return []
+                    logger.error(f"API Error for {pair} ({interval}): {msg}")
+                    return []
+            if 'values' not in data:
+                logger.info(f"No new data returned for {pair} ({interval})")
+                return []
+            candles = []
+            for candle in data['values']:
+                try:
+                    dt = dateutil_parser.parse(candle['datetime'])
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    else:
+                        dt = dt.astimezone(timezone.utc)
+                    candles.append({
+                        'pair': pair,
+                        'interval': interval,
+                        'datetime': dt,
+                        'open': float(candle['open']),
+                        'high': float(candle['high']),
+                        'low': float(candle['low']),
+                        'close': float(candle['close']),
+                        'volume': float(candle.get('volume', 0))
+                    })
+                except Exception as e:
+                    logger.warning(f"Error parsing candle for {pair} ({interval}): {e}")
+            return candles
+        except Exception as e:
+            logger.error(f"Error fetching candles for {pair} ({interval}): {e}")
+            if attempt < retries:
+                logger.info("Retrying in 10s...")
+                time.sleep(10)
+            else:
+                return []
+    return []
 
 # --- Deduplicate: filter out candles already in Supabase ---
 def filter_new_candles(pair: str, interval: str, candles: List[Dict]) -> List[Dict]:
