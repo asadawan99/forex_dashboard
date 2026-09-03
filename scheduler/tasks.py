@@ -110,8 +110,8 @@ def update_pulse_data():
             results[tf] = res
         
         # Log results
-        successful = sum(res.get('successful', 0) for res in results.values())
-        total = sum(res.get('total_pairs', 0) for res in results.values())
+        successful = sum(res.get('successful', 0) for res in results.values() if isinstance(res, dict))
+        total = sum(res.get('total_pairs', 0) for res in results.values() if isinstance(res, dict))
         print(f"[{datetime.now()}] Pulse data update completed: {successful}/{total} pairs/intervals successful")
         
         # Send email notification if there are failures
@@ -154,8 +154,8 @@ def initial_pulse_data_load():
             results[tf] = res
         
         # Log results
-        successful = sum(res.get('successful', 0) for res in results.values())
-        total = sum(res.get('total_pairs', 0) for res in results.values())
+        successful = sum(res.get('successful', 0) for res in results.values() if isinstance(res, dict))
+        total = sum(res.get('total_pairs', 0) for res in results.values() if isinstance(res, dict))
         print(f"[{datetime.now()}] Initial Pulse data load completed: {successful}/{total} pairs/intervals successful")
         
         # Send email notification

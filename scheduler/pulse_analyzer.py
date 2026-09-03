@@ -159,17 +159,20 @@ def insert_new_pulse_score(pair, timeframe, direction, base_currency, base_score
     except Exception as e:
         logger.error(f"Error inserting new pulse_score for {pair} {timeframe}: {e}")
 
-def run_pulse_analysis():
+def run_pulse_analysis(target_timeframe=None):
     """
     Master function: Loops over all timeframes and pairs, orchestrates the process.
     Ensures pulse_scores table has exactly one row per pair+timeframe.
     """
     if not init_supabase():
         logger.error("Supabase initialization failed. Exiting analysis.")
-        return
-    total = len(FOREX_PAIRS) * len(TIMEFRAMES)
+        return {"successful": 0, "total_pairs": 0}
+    
+    tfs = [target_timeframe] if target_timeframe and target_timeframe in TIMEFRAMES else TIMEFRAMES
+    total = len(FOREX_PAIRS) * len(tfs)
     count = 0
-    for timeframe in TIMEFRAMES:
+    successful_count = 0
+    for timeframe in tfs:
         logger.info(f"\n=== Running Pulse Analysis for timeframe: {timeframe} ===")
         for pair in FOREX_PAIRS:
             count += 1
@@ -184,7 +187,9 @@ def run_pulse_analysis():
             score = (base_score + quote_score) / 2
             delete_existing_pulse_score(pair, timeframe)
             insert_new_pulse_score(pair, timeframe, direction, base_currency, base_score, quote_currency, quote_score, score)
+            successful_count += 1
     logger.info("\nPulse Analysis complete. pulse_scores now contains only the latest results for all pairs and timeframes.")
+    return {"successful": successful_count, "total_pairs": total}
 
 if __name__ == "__main__":
     run_pulse_analysis() 
