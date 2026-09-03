@@ -1,7 +1,7 @@
 from flask import Flask, jsonify, redirect
 from dash_app import init_dash
 from db import init_db
-from scheduler import start_scheduler
+from scheduler.tasks import start_scheduler
 from dotenv import load_dotenv
 import os
 
