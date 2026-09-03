@@ -32,7 +32,11 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger(__name__)
 
 # --- Initialize Supabase client ---
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+if not SUPABASE_URL or not SUPABASE_KEY:
+    logger.error("CRITICAL: SUPABASE_URL or SUPABASE_KEY environment variable is not set! Check GitHub Actions Secrets or config.env.")
+    supabase = None
+else:
+    supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # --- Forex pairs and intervals ---
 FOREX_PAIRS = [
@@ -169,6 +173,9 @@ def insert_candles(candles: List[Dict]) -> int:
 
 # --- Main fetch/store loop ---
 def fetch_and_store_all():
+    if not supabase:
+        logger.error("Supabase client is not initialized. Please ensure SUPABASE_URL and SUPABASE_KEY are set.")
+        return
     for pair in FOREX_PAIRS:
         for interval in INTERVALS:
             try:

@@ -29,10 +29,17 @@ load_dotenv(Path(__file__).parent.parent / 'config.env')
 
 SUPABASE_URL = os.getenv('SUPABASE_URL')
 SUPABASE_KEY = os.getenv('SUPABASE_KEY')
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+if not SUPABASE_URL or not SUPABASE_KEY:
+    logger.error("CRITICAL: SUPABASE_URL or SUPABASE_KEY environment variable is not set! Check GitHub Actions Secrets or config.env.")
+    supabase = None
+else:
+    supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # --- DB helpers ---
 def fetch_price_data(pair, interval, since=None):
+    if not supabase:
+        logger.error("Supabase client is not initialized.")
+        return pd.DataFrame()
     query = supabase.table(PRICE_TABLE_NAME).select('datetime, close').eq('pair', pair).eq('interval', interval)
     if since:
         query = query.gte('datetime', since.isoformat())
@@ -47,7 +54,7 @@ def fetch_price_data(pair, interval, since=None):
     return df
 
 def upsert_csi(df):
-    if df.empty:
+    if df.empty or not supabase:
         return
     # Supabase upsert: must match unique constraint (currency, csi_timestamp, timeframe)
     # Use 'strength' column name to match database schema
